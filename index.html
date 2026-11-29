@@ -1,0 +1,2139 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>香蕉保存方式與褐變程度（BDI）每日觀察記錄表</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 載入 JSZip 用於一鍵打包下載重新命名的照片 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- 載入 Chart.js 用於多變因趨勢圖表比較 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Inter', sans-serif;
+            background-color: #fefce8; /* 柔和的香蕉淡黃背景 */
+            color: #1e293b;
+        }
+        /* 確保表格標題完全隨頁面自然捲動，絕不固定在畫面上方 */
+        table thead, table th {
+            position: static !important;
+        }
+        /* 自訂捲軸樣式，方便橫向滑動大表 */
+        .table-scroll-container::-webkit-scrollbar {
+            height: 10px;
+        }
+        .table-scroll-container::-webkit-scrollbar-track {
+            background: #fef3c7;
+            border-radius: 6px;
+        }
+        .table-scroll-container::-webkit-scrollbar-thumb {
+            background: #f59e0b;
+            border-radius: 6px;
+        }
+        .table-scroll-container::-webkit-scrollbar-thumb:hover {
+            background: #d97706;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- 頂部主視覺與功能列（隨頁面自然捲動，不使用 fixed 或 sticky） -->
+    <header class="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-400 text-slate-900 shadow-md border-b-4 border-amber-600">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 bg-white/85 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-amber-900 mb-2 shadow-sm">
+                        <span>🔬 國小六年級資優班獨立研究專題</span>
+                        <span>•</span>
+                        <span>控制變因：同串7根 / 同地點 / 單根 / 冰箱冷藏</span>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
+                        <span>🍌 香蕉保存方式與褐變程度（BDI）每日觀察記錄表</span>
+                    </h1>
+                    <div class="mt-2 flex flex-wrap items-center gap-4 text-sm sm:text-base font-bold text-slate-800">
+                        <span class="bg-amber-100/90 border border-amber-600/30 px-3 py-1 rounded-lg shadow-xs">
+                            🧑‍🔬 研究者姓名：<span class="text-amber-950 underline decoration-amber-600 decoration-2">劉耘愷</span>
+                        </span>
+                        <div class="bg-sky-100/95 border border-sky-400/50 px-3 py-1 rounded-lg shadow-xs flex items-center gap-1.5">
+                            <label for="fridge-temp-input" class="text-sky-950">❄️ 冰箱冷藏設定溫度：</label>
+                            <input type="number" id="fridge-temp-input" step="0.1" value="4.5"
+                                   onchange="updateFridgeTemp(this.value)"
+                                   class="w-16 text-center font-extrabold text-sky-900 bg-white border border-sky-400 rounded px-1.5 py-0.5 text-sm focus:outline-none focus:border-sky-600">
+                            <span class="text-sky-950">°C</span>
+                        </div>
+                        <span id="save-status-badge" class="bg-emerald-100 text-emerald-800 border border-emerald-300 px-3 py-1 rounded-lg text-xs sm:text-sm font-medium">
+                            ✅ 資料已即時自動儲存
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 右上角主要操作按鈕群 -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <button onclick="openPlanModal()" class="bg-white hover:bg-amber-50 text-amber-900 font-bold px-4 py-2.5 rounded-xl shadow-sm border border-amber-300 transition flex items-center gap-1.5 text-sm cursor-pointer">
+                        <span>📋</span>
+                        <span>研究計畫書簡表</span>
+                    </button>
+                    <button onclick="triggerCsvImport()" class="bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold px-4 py-2.5 rounded-xl shadow-sm border border-amber-400 transition flex items-center gap-1.5 text-sm cursor-pointer">
+                        <span>📂</span>
+                        <span>匯入舊 CSV</span>
+                    </button>
+                    <button onclick="downloadAllPhotosZip()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition flex items-center gap-1.5 text-sm cursor-pointer">
+                        <span>📦</span>
+                        <span>打包下載照片(依逐根分資料夾)</span>
+                    </button>
+                    <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-5 py-2.5 rounded-xl shadow-lg hover:shadow-xl transition transform hover:-translate-y-0.5 flex items-center gap-2 text-sm sm:text-base cursor-pointer border-2 border-emerald-400">
+                        <span>📊</span>
+                        <span>匯出 CSV</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
+
+        <!-- 雲端硬碟路徑與自動化存檔資訊面板 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-amber-200 p-4 sm:p-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">☁️</span>
+                        <h2 class="font-bold text-slate-800 text-base sm:text-lg">雲端硬碟同步與照片分類歸檔設定</h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        指定雲端資料夾名稱：<span class="font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">香蕉照片並且[逐根]分資料夾照片檔名採用日期時間</span>
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                        <span class="font-semibold text-slate-700">授權同步帳號：</span>
+                        <span class="bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-md font-mono border border-slate-200">lancelotanz@gmail.com</span>
+                        <span class="bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-md font-mono border border-slate-200">lancelot327002@gmail.com</span>
+                        <span class="bg-sky-50 text-sky-900 px-2.5 py-0.5 rounded-md font-bold border border-sky-200">❄️ 控制變因溫度：<span id="fridge-temp-banner">4.5</span> °C</span>
+                    </div>
+                    <!-- 選填 Google Apps Script 自動同步網址 -->
+                    <div class="pt-1 flex flex-wrap items-center gap-2">
+                        <label for="gas-url-input" class="text-xs font-bold text-slate-700">🔗 選填自動上傳腳本 (GAS Web App URL)：</label>
+                        <input type="url" id="gas-url-input" onchange="saveGasUrl(this.value)" placeholder="貼上 Google Apps Script 部署網址可背景自動同步..."
+                               class="text-xs border border-slate-300 rounded-lg px-2.5 py-1 w-full sm:w-80 focus:outline-none focus:border-amber-500 font-mono">
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                    <a href="https://drive.google.com/drive/folders/1HjxzWEBDrkZC7oGBjGH49yDaX2dhRgYe" target="_blank" rel="noopener noreferrer"
+                       class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2">
+                        <span>📂 開啟指定 Google 雲端資料夾</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </a>
+                    <button onclick="manualSyncToast()" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-4 py-2.5 rounded-xl text-sm border border-amber-300 transition cursor-pointer">
+                        🔄 立即同步確認
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 參考標準面板（BDI 褐變指數 + 新增四項感官與物理品質評分標準表） -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- 左側：BDI 褐變指數分級小幫手 -->
+            <section class="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-amber-200 p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2">
+                        <span>📏 BDI 褐變指數（1～7 級）與方格紙測量標準</span>
+                    </h2>
+                    <button onclick="toggleElement('bdi-guide-body')" class="text-xs font-bold text-amber-700 hover:text-amber-900 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 cursor-pointer">
+                        收合 / 展開
+                    </button>
+                </div>
+                <div id="bdi-guide-body" class="overflow-x-auto">
+                    <p class="text-xs text-slate-600 mb-2">
+                        💡 <strong>方格紙計算公式：</strong>黑斑面積比例 (%) = (黑斑格數 ÷ 總格數) × 100%。系統輸入格數後將<strong>自動換算 BDI 級數</strong>。
+                    </p>
+                    <table class="w-full text-xs text-left border-collapse rounded-lg overflow-hidden">
+                        <thead>
+                            <tr class="bg-amber-100 text-amber-950 border-b border-amber-300">
+                                <th class="p-2 font-bold">BDI 級數</th>
+                                <th class="p-2 font-bold">黑斑面積比例</th>
+                                <th class="p-2 font-bold">果皮外觀特徵描述</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-amber-100">
+                            <tr class="bg-lime-50/60">
+                                <td class="p-1.5 font-bold text-lime-800">1 級</td>
+                                <td class="p-1.5 font-mono">0%</td>
+                                <td class="p-1.5">全黃（或帶微綠），無任何黑斑</td>
+                            </tr>
+                            <tr class="bg-yellow-50/60">
+                                <td class="p-1.5 font-bold text-yellow-800">2 級</td>
+                                <td class="p-1.5 font-mono">1% ～ 10%</td>
+                                <td class="p-1.5">出現極少量針尖狀小黑點（芝麻點）</td>
+                            </tr>
+                            <tr class="bg-amber-50/60">
+                                <td class="p-1.5 font-bold text-amber-800">3 級</td>
+                                <td class="p-1.5 font-mono">11% ～ 25%</td>
+                                <td class="p-1.5">黑斑點明顯增加，分散於果皮表面</td>
+                            </tr>
+                            <tr class="bg-orange-50/60">
+                                <td class="p-1.5 font-bold text-orange-800">4 級</td>
+                                <td class="p-1.5 font-mono">26% ～ 50%</td>
+                                <td class="p-1.5">黑斑開始相連成片，約占果皮 1/3～1/2</td>
+                            </tr>
+                            <tr class="bg-orange-100/70">
+                                <td class="p-1.5 font-bold text-red-700">5 級</td>
+                                <td class="p-1.5 font-mono">51% ～ 75%</td>
+                                <td class="p-1.5">大面積褐變黑化，果皮開始變軟</td>
+                            </tr>
+                            <tr class="bg-red-100/70">
+                                <td class="p-1.5 font-bold text-red-800">6 級</td>
+                                <td class="p-1.5 font-mono">76% ～ 90%</td>
+                                <td class="p-1.5">幾乎全黑，僅剩少許黃色區塊，果肉軟爛</td>
+                            </tr>
+                            <tr class="bg-stone-200/80">
+                                <td class="p-1.5 font-bold text-stone-900">7 級 (終點)</td>
+                                <td class="p-1.5 font-mono">91% ～ 100%</td>
+                                <td class="p-1.5">果皮全黑、出水、發霉或完全腐爛（實驗終點）</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 右側：【新增】每日品質評分標準表（軟硬程度、果皮完整性、蒂頭發霉、異味） -->
+            <section class="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-amber-200 p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2">
+                        <span>🔍 每日感官與物理品質評分標準表</span>
+                    </h2>
+                    <button onclick="toggleElement('quality-guide-body')" class="text-xs font-bold text-amber-700 hover:text-amber-900 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 cursor-pointer">
+                        收合 / 展開
+                    </button>
+                </div>
+                <div id="quality-guide-body" class="overflow-x-auto">
+                    <p class="text-xs text-slate-600 mb-2">
+                        💡 <strong>品質劣化總分公式：</strong>BDI (1~7) + 軟硬 (0~5) + 果皮 (0~2) + 發霉 (0~2) + 異味 (0~2)，最高 <strong>18 分</strong>（分數越高代表劣化越嚴重）。
+                    </p>
+                    <table class="w-full text-xs text-left border-collapse rounded-lg overflow-hidden">
+                        <thead>
+                            <tr class="bg-slate-800 text-white border-b border-slate-700">
+                                <th class="p-2 font-bold w-24">評分項目</th>
+                                <th class="p-2 font-bold w-14 text-center">分數</th>
+                                <th class="p-2 font-bold">判斷標準</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <!-- 軟硬程度 -->
+                            <tr class="bg-amber-50/40"><td rowspan="6" class="p-2 font-extrabold text-amber-950 border-r border-slate-200 align-middle bg-amber-100/60">軟硬程度<br><span class="text-[10px] font-normal text-slate-600">(0～5分)</span></td><td class="p-1 text-center font-mono font-bold">0</td><td class="p-1">很硬</td></tr>
+                            <tr class="bg-amber-50/40"><td class="p-1 text-center font-mono font-bold">1</td><td class="p-1">稍硬</td></tr>
+                            <tr class="bg-amber-50/40"><td class="p-1 text-center font-mono font-bold">2</td><td class="p-1">正常成熟、適度有彈性</td></tr>
+                            <tr class="bg-amber-50/40"><td class="p-1 text-center font-mono font-bold">3</td><td class="p-1">偏軟</td></tr>
+                            <tr class="bg-amber-50/40"><td class="p-1 text-center font-mono font-bold">4</td><td class="p-1">很軟</td></tr>
+                            <tr class="bg-amber-50/40"><td class="p-1 text-center font-mono font-bold text-rose-700">5</td><td class="p-1 text-rose-800 font-medium">糊狀、明顯失去組織</td></tr>
+                            <!-- 果皮完整性 -->
+                            <tr class="bg-sky-50/30"><td rowspan="3" class="p-2 font-extrabold text-sky-950 border-r border-slate-200 align-middle bg-sky-100/50">果皮完整性<br><span class="text-[10px] font-normal text-slate-600">(0～2分)</span></td><td class="p-1 text-center font-mono font-bold">0</td><td class="p-1">果皮完整</td></tr>
+                            <tr class="bg-sky-50/30"><td class="p-1 text-center font-mono font-bold">1</td><td class="p-1">局部裂開或破損</td></tr>
+                            <tr class="bg-sky-50/30"><td class="p-1 text-center font-mono font-bold text-rose-700">2</td><td class="p-1 text-rose-800 font-medium">大量破裂或明顯破損</td></tr>
+                            <!-- 蒂頭發霉 -->
+                            <tr class="bg-emerald-50/30"><td rowspan="3" class="p-2 font-extrabold text-emerald-950 border-r border-slate-200 align-middle bg-emerald-100/50">蒂頭發霉<br><span class="text-[10px] font-normal text-slate-600">(0～2分)</span></td><td class="p-1 text-center font-mono font-bold">0</td><td class="p-1">沒有發霉</td></tr>
+                            <tr class="bg-emerald-50/30"><td class="p-1 text-center font-mono font-bold">1</td><td class="p-1">局部發霉</td></tr>
+                            <tr class="bg-emerald-50/30"><td class="p-1 text-center font-mono font-bold text-rose-700">2</td><td class="p-1 text-rose-800 font-medium">明顯或大量發霉</td></tr>
+                            <!-- 異味 -->
+                            <tr class="bg-purple-50/30"><td rowspan="3" class="p-2 font-extrabold text-purple-950 border-r border-slate-200 align-middle bg-purple-100/50">異味<br><span class="text-[10px] font-normal text-slate-600">(0～2分)</span></td><td class="p-1 text-center font-mono font-bold">0</td><td class="p-1">沒有異味</td></tr>
+                            <tr class="bg-purple-50/30"><td class="p-1 text-center font-mono font-bold">1</td><td class="p-1">有輕微異味</td></tr>
+                            <tr class="bg-purple-50/30"><td class="p-1 text-center font-mono font-bold text-rose-700">2</td><td class="p-1 text-rose-800 font-medium">有明顯酸臭或腐敗氣味</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- 7 根香蕉實驗操作變因（保存方法）設定 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-amber-200 p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-bold text-slate-800 text-base sm:text-lg flex items-center gap-2">
+                    <span>🧪 操作變因：7 根香蕉保存方法設定（可自訂微調組別名稱）</span>
+                </h2>
+                <button onclick="toggleElement('banana-config-body')" class="text-xs font-bold text-amber-700 hover:text-amber-900 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 cursor-pointer">
+                    收合 / 展開
+                </button>
+            </div>
+            <div id="banana-config-body" class="space-y-2">
+                <p class="text-xs text-slate-600 mb-2">
+                    提示：修改下方保存方式名稱，大表與照片資料夾分類標籤會同步自動更新。
+                </p>
+                <div id="banana-methods-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    <!-- 由 JS 動態渲染 7 根香蕉保存方式設定欄位 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 每日觀察記錄大表控制列 -->
+        <section class="bg-white rounded-2xl shadow-md border border-amber-300 overflow-hidden">
+            <div class="bg-amber-100/80 px-4 sm:px-6 py-4 border-b border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span>📅 每日觀察記錄大表（共 <span id="total-days-count" class="text-amber-700">1</span> 個觀察日紀錄）</span>
+                    </h2>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        每日依序測量 7 根香蕉重量、方格紙黑斑格數、4項品質評分並拍攝上傳照片；表頭隨畫面自然捲動，支援左右滑動檢視完整欄位。
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- 天數篩選切換 -->
+                    <div class="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-amber-300 text-sm">
+                        <label for="day-filter" class="font-bold text-slate-700">檢視範圍：</label>
+                        <select id="day-filter" onchange="renderRecordsTable()" class="font-bold text-amber-800 bg-transparent focus:outline-none cursor-pointer">
+                            <option value="ALL">顯示全部天數（大表總覽）</option>
+                        </select>
+                    </div>
+
+                    <button onclick="addNewDay()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5 text-sm cursor-pointer">
+                        <span>➕ 新增下一天（Day <span id="next-day-num">1</span>）</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 每日觀察記錄大表（注意：表頭 thead/th 完全不使用 sticky 或 fixed，隨視窗自然滑動） -->
+            <div class="table-scroll-container overflow-x-auto w-full">
+                <table class="w-full text-sm text-left border-collapse min-w-[1680px]">
+                    <thead>
+                        <tr class="bg-slate-800 text-white text-xs uppercase tracking-wider">
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-24 text-center">實驗天數</th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-44">觀察日期與時間<br><span class="text-[10px] font-normal text-amber-300">(自動產生照片檔名)</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-48">香蕉編號與保存法<br><span class="text-[10px] font-normal text-amber-300">(雲端逐根資料夾)</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-32 text-center">電子秤重量 (g)<br><span class="text-[10px] font-normal text-slate-300">自動算失重率</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-40 text-center">方格紙測量 (格數)<br><span class="text-[10px] font-normal text-slate-300">黑斑格數 / 總格數</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-40 text-center">黑斑比例 & BDI<br><span class="text-[10px] font-normal text-amber-300">自動換算 1~7 級</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-48 text-center bg-amber-900/40">軟硬程度 (0~5分)<br><span class="text-[10px] font-normal text-amber-200">0很硬 ～ 5糊狀</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-44 text-center bg-sky-900/40">果皮完整性 (0~2分)<br><span class="text-[10px] font-normal text-sky-200">0完整 ～ 2明顯破損</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-44 text-center bg-emerald-900/40">蒂頭發霉 (0~2分)<br><span class="text-[10px] font-normal text-emerald-200">0無 ～ 2大量發霉</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-48 text-center bg-purple-900/40">異味 (0~2分)<br><span class="text-[10px] font-normal text-purple-200">0無 ～ 2明顯酸臭</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-28 text-center bg-rose-950/60">品質劣化總分<br><span class="text-[10px] font-normal text-rose-200">最高 18 分</span></th>
+                            <th class="py-3.5 px-2.5 border-r border-slate-700 w-56 text-center">每日實驗照片上傳<br><span class="text-[10px] font-normal text-sky-300">自動以日期時間命名</span></th>
+                            <th class="py-3.5 px-2.5 w-48 text-center">腐爛終點 & 外觀備註</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-tbody" class="divide-y divide-slate-200 bg-white">
+                        <!-- 由 JavaScript 動態產生每日 7 根香蕉的紀錄列 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 表格底部快速新增天數與填寫完成送出按鈕 -->
+            <div class="bg-amber-50/70 px-6 py-4 border-t border-amber-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <span class="text-xs text-slate-600">
+                    💡 提示：Day 0 為「買香蕉並分切單根」的初始基準日；冰箱冷藏設定溫度預設為 <strong>4.5°C</strong>，每日測量完畢請點擊下方「填寫完成送出紀錄」進行自我檢查！
+                </span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button onclick="deleteLastDay()" class="text-xs font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-3 py-2 rounded-lg border border-rose-200 transition cursor-pointer">
+                        🗑️ 刪除最後一天
+                    </button>
+                    <button onclick="addNewDay()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-xl shadow-xs transition text-sm cursor-pointer">
+                        ➕ 新增 Day <span id="next-day-num-bottom">1</span> 觀察紀錄
+                    </button>
+                    <button onclick="openSubmitCheckModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-6 py-2.5 rounded-xl shadow-md hover:shadow-lg transition transform hover:-translate-y-0.5 flex items-center gap-2 text-sm sm:text-base cursor-pointer border-2 border-emerald-400">
+                        <span>✅</span>
+                        <span>填寫完成送出紀錄</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 實驗進度與各組保存天數自動統計摘要卡片 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-amber-200 p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                        <span>📈 各保存方式實驗結果即時統計摘要（7 根香蕉比較）</span>
+                    </h2>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        包含最新觀察日之<strong>重量、黑斑比例、BDI 級數、軟硬程度(0–5)、果皮完整性(0–2)、蒂頭發霉(0–2)、異味(0–2)、照片與總保存天數</strong>；<strong>點擊任一數值或欄位可快速編輯</strong>並即時同步大表。
+                    </p>
+                </div>
+                <span class="text-xs font-bold bg-amber-100 text-amber-900 px-3 py-1 rounded-full border border-amber-300 self-start sm:self-auto">
+                    ✏️ 點擊儲存格即可快速修改
+                </span>
+            </div>
+            <div id="summary-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <!-- 由 JS 動態計算更新 -->
+            </div>
+        </section>
+
+        <!-- 【新增】趨勢圖表與照片演變牆 -->
+        <section class="bg-white rounded-2xl shadow-md border border-amber-300 p-5 space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 pb-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span>📊 趨勢圖表與照片演變牆</span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                        切換不同變因立即檢視 7 種保存方式隨實驗天數的變化趨勢，並可瀏覽每日照片演變、點擊放大查看完整數值與四項評分。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 1. 多變因趨勢圖比較 -->
+            <div class="bg-amber-50/40 rounded-2xl border border-amber-200 p-4 sm:p-5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                            <span>📉 多變因趨勢圖比較</span>
+                        </h3>
+                        <p class="text-xs text-slate-600" id="trend-metric-desc">
+                            比較 7 種保存方式在不同實驗天數下「黑斑面積比例 (%)」的變化情形。
+                        </p>
+                    </div>
+                    <!-- 變因切換按鈕群 -->
+                    <div class="flex flex-wrap items-center gap-1.5" id="trend-metric-tabs">
+                        <button type="button" data-metric="spotRatio" onclick="switchTrendMetric('spotRatio')"
+                                class="trend-tab-btn bg-amber-500 text-slate-950 font-extrabold px-3 py-1.5 rounded-xl text-xs shadow-xs border border-amber-600 cursor-pointer transition">
+                            黑斑面積比例 (%)
+                        </button>
+                        <button type="button" data-metric="bdi" onclick="switchTrendMetric('bdi')"
+                                class="trend-tab-btn bg-white hover:bg-amber-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs border border-amber-300 cursor-pointer transition">
+                            BDI 褐變指數 (1–5)
+                        </button>
+                        <button type="button" data-metric="weight" onclick="switchTrendMetric('weight')"
+                                class="trend-tab-btn bg-white hover:bg-amber-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs border border-amber-300 cursor-pointer transition">
+                            重量 (g)
+                        </button>
+                        <button type="button" data-metric="firmness" onclick="switchTrendMetric('firmness')"
+                                class="trend-tab-btn bg-white hover:bg-amber-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs border border-amber-300 cursor-pointer transition">
+                            軟硬程度 (0–5)
+                        </button>
+                        <button type="button" data-metric="odor" onclick="switchTrendMetric('odor')"
+                                class="trend-tab-btn bg-white hover:bg-amber-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs border border-amber-300 cursor-pointer transition">
+                            異味 (0–2)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-amber-200 p-3 sm:p-4">
+                    <div class="relative h-72 sm:h-80 w-full">
+                        <canvas id="multi-variable-trend-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 每日外觀照片演變牆 -->
+            <div class="bg-sky-50/30 rounded-2xl border border-sky-200 p-4 sm:p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                            <span>🖼️ 每日外觀照片演變牆</span>
+                        </h3>
+                        <p class="text-xs text-slate-600">
+                            依保存組別與實驗天數排列每日拍攝照片，點擊任一張照片可放大檢視詳細數值與四項感官/物理評分。
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-sky-300 text-xs">
+                        <label for="wall-banana-filter" class="font-bold text-slate-700">篩選組別：</label>
+                        <select id="wall-banana-filter" onchange="renderPhotoEvolutionWall()" class="font-bold text-sky-900 bg-transparent focus:outline-none cursor-pointer">
+                            <option value="ALL">全部 7 組逐日演變</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="photo-evolution-wall" class="space-y-4">
+                    <!-- 由 JS 動態渲染依組別與實驗天數排列的照片演變牆 -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 隱藏的單張照片檔案選擇器 -->
+    <input type="file" id="hidden-photo-input" accept="image/*" capture="environment" class="hidden">
+    <!-- 隱藏的 CSV 匯入檔案選擇器 -->
+    <input type="file" id="hidden-csv-input" accept=".csv" class="hidden">
+
+    <!-- 研究計畫書簡表彈出視窗（參照用） -->
+    <div id="plan-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border-2 border-amber-400 p-6">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+                <h3 class="text-xl font-extrabold text-slate-900">📋 國小六年級資優班獨立研究計畫書簡表</h3>
+                <button onclick="closePlanModal()" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2 cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-4 text-sm text-slate-700">
+                <table class="w-full border-collapse border border-slate-300">
+                    <tbody>
+                        <tr>
+                            <th class="bg-amber-100 border border-slate-300 p-2.5 text-left w-1/4 font-bold">研究主題</th>
+                            <td class="border border-slate-300 p-2.5 font-bold text-slate-900">不同保存方式對冷藏香蕉褐變程度（BDI）與品質變化之影響</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-amber-100 border border-slate-300 p-2.5 text-left font-bold">研究者</th>
+                            <td class="border border-slate-300 p-2.5 font-bold">劉耘愷（國小六年級資優班專題研究）</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-amber-100 border border-slate-300 p-2.5 text-left font-bold">控制變因</th>
+                            <td class="border border-slate-300 p-2.5">1. 同一串香蕉（共 7 根，大小與成熟度相近）<br>2. 同一地點（同一台冰箱冷藏室同一層，設定溫度 <strong>4.5°C</strong>）<br>3. 單根獨立實驗，皆放置於冰箱冷藏</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-amber-100 border border-slate-300 p-2.5 text-left font-bold">操作變因</th>
+                            <td class="border border-slate-300 p-2.5">7 種香蕉保存方法：第1根-裸放對照組（無包裝）、第2根-保鮮膜包裹、第3根-保冷袋密封、第4根-報紙包裹、第5根-保鮮盒密封、第6根-夾鏈袋密封、第7根-蒂頭包保鮮膜</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-amber-100 border border-slate-300 p-2.5 text-left font-bold">應變變因</th>
+                            <td class="border border-slate-300 p-2.5">1. 褐變程度（BDI 1～7 級，利用透明網格卡/方格紙測量黑斑所佔面積比例換算）<br>2. 重量變化（失重率 %）<br>3. 感官與物理品質評分（軟硬程度 0~5 分、果皮完整性 0~2 分、蒂頭發霉 0~2 分、異味 0~2 分）<br>4. 達完全腐爛（BDI 7 級或糊狀腐敗）所需時間（天數）</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-amber-100 border border-slate-300 p-2.5 text-left font-bold">實驗器材</th>
+                            <td class="border border-slate-300 p-2.5">電子秤（精準度 0.1g）、同一串香蕉（7根）、冰箱、保鮮膜、保冷袋、報紙、保鮮盒、夾鏈袋、透明網格卡（方格紙，如 1cm×1cm 或 0.5cm×0.5cm 透明方格片）。</td>
+                        </tr>
+                        <tr>
+                            <th class="bg-amber-100 border border-slate-300 p-2.5 text-left font-bold">實驗流程</th>
+                            <td class="border border-slate-300 p-2.5 font-semibold text-amber-900">買香蕉（挑選同串7根外觀一致香蕉） ➔ 變單根（小心分切不傷果皮、編號1~7並測 Day 0 初始重量與網格） ➔ 做實驗（依7種方法分別包裝後放入冰箱同一層） ➔ 做紀錄（每日固定時間取出拍照、網格量黑斑、秤重、填寫線上大表） ➔ 放到爛（持續觀察至各組達腐爛終點） ➔ 記時間（統計各保存方式達腐爛的天數並匯出 CSV 分析）。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-5 text-right">
+                <button onclick="closePlanModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-5 py-2 rounded-xl cursor-pointer">關閉視窗</button>
+            </div>
+    <!-- 【新增】照片演變牆放大檢視燈箱視窗 -->
+    <div id="photo-detail-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs hidden items-center justify-center p-4 z-50" onclick="if(event.target===this) closePhotoDetailModal()">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border-2 border-sky-400 p-5 sm:p-6">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+                <div>
+                    <h3 id="photo-modal-title" class="text-lg sm:text-xl font-extrabold text-slate-900">📸 實驗照片與觀察數值詳情</h3>
+                    <p id="photo-modal-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <button onclick="closePhotoDetailModal()" class="text-slate-500 hover:text-slate-800 font-bold text-xl px-2 cursor-pointer">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                <!-- 左側放大照片 -->
+                <div class="md:col-span-6 bg-slate-100 rounded-xl border border-slate-200 p-2.5 text-center">
+                    <div id="photo-modal-image-wrap" class="flex items-center justify-center min-h-[220px]">
+                        <!-- 由 JS 填入放大圖片或無照片提示 -->
+                    </div>
+                    <div id="photo-modal-filename" class="mt-2 text-[11px] font-mono text-slate-600 break-all"></div>
+                </div>
+
+                <!-- 右側詳細數值與四項評分 -->
+                <div class="md:col-span-6 space-y-3 text-xs sm:text-sm">
+                    <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                        <div class="font-extrabold text-amber-950 text-xs uppercase tracking-wider mb-1">📏 重量與褐變測量數據</div>
+                        <div class="flex justify-between"><span>電子秤重量：</span><strong id="modal-val-weight" class="font-mono text-slate-900">-</strong></div>
+                        <div class="flex justify-between"><span>方格紙黑斑比例：</span><strong id="modal-val-ratio" class="font-mono text-amber-800">-</strong></div>
+                        <div class="flex justify-between"><span>BDI 褐變指數：</span><strong id="modal-val-bdi" class="text-slate-900">-</strong></div>
+                    </div>
+
+                    <div class="bg-sky-50/70 border border-sky-200 rounded-xl p-3 space-y-2">
+                        <div class="font-extrabold text-sky-950 text-xs uppercase tracking-wider mb-1">🔍 四項感官與物理品質評分</div>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-slate-700">軟硬程度 (0–5)：</span>
+                            <span id="modal-val-firmness" class="font-bold text-amber-900 text-right">-</span>
+                        </div>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-slate-700">果皮完整性 (0–2)：</span>
+                            <span id="modal-val-peel" class="font-bold text-sky-900 text-right">-</span>
+                        </div>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-slate-700">蒂頭發霉 (0–2)：</span>
+                            <span id="modal-val-mold" class="font-bold text-emerald-900 text-right">-</span>
+                        </div>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-slate-700">異味 (0–2)：</span>
+                            <span id="modal-val-odor" class="font-bold text-purple-900 text-right">-</span>
+                        </div>
+                        <div class="pt-1.5 border-t border-sky-200 flex justify-between items-center">
+                            <span class="font-bold text-slate-800">品質劣化總分：</span>
+                            <span id="modal-val-total-score" class="px-2.5 py-0.5 rounded-lg bg-rose-600 text-white font-extrabold font-mono">-</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+                        <div><strong class="text-slate-700">腐爛終點狀態：</strong><span id="modal-val-rotten">-</span></div>
+                        <div><strong class="text-slate-700">觀察備註：</strong><span id="modal-val-note" class="text-slate-600">-</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-5 flex justify-end gap-2">
+                <button id="modal-download-btn" class="hidden bg-sky-600 hover:bg-sky-700 text-white font-bold px-4 py-2 rounded-xl text-xs cursor-pointer">
+                    ⬇️ 下載此照片
+                </button>
+                <button onclick="closePhotoDetailModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-5 py-2 rounded-xl text-xs sm:text-sm cursor-pointer">
+                    關閉檢視
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂訊息提示框（取代 alert/confirm） -->
+    <div id="toast-box" class="fixed bottom-5 right-5 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-bold transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <span id="toast-icon">✅</span>
+        <span id="toast-msg">操作成功</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 系統初始資料結構與預設值
+        // ==========================================
+        const STORAGE_KEY = 'liu_yunkai_banana_bdi_experiment_v2';
+        const GAS_URL_KEY = 'liu_yunkai_banana_gas_url_v1';
+
+        const DEFAULT_BANANAS = [
+            { id: 1, label: '第1根', method: '裸放對照組（無包裝）' },
+            { id: 2, label: '第2根', method: '保鮮膜包裹' },
+            { id: 3, label: '第3根', method: '保冷袋密封' },
+            { id: 4, label: '第4根', method: '報紙包裹' },
+            { id: 5, label: '第5根', method: '保鮮盒密封' },
+            { id: 6, label: '第6根', method: '夾鏈袋密封' },
+            { id: 7, label: '第7根', method: '蒂頭包保鮮膜' }
+        ];
+
+        // 新增四項評分標準對照字典（用於表格與 CSV 匯出）
+        const FIRMNESS_LABELS = {
+            0: '0 - 很硬',
+            1: '1 - 稍硬',
+            2: '2 - 正常成熟、適度有彈性',
+            3: '3 - 偏軟',
+            4: '4 - 很軟',
+            5: '5 - 糊狀、明顯失去組織'
+        };
+
+        const PEEL_LABELS = {
+            0: '0 - 果皮完整',
+            1: '1 - 局部裂開或破損',
+            2: '2 - 大量破裂或明顯破損'
+        };
+
+        const MOLD_LABELS = {
+            0: '0 - 沒有發霉',
+            1: '1 - 局部發霉',
+            2: '2 - 明顯或大量發霉'
+        };
+
+        const ODOR_LABELS = {
+            0: '0 - 沒有異味',
+            1: '1 - 有輕微異味',
+            2: '2 - 有明顯酸臭或腐敗氣味'
+        };
+
+        // 取得目前本地時間字串 (YYYY-MM-DDTHH:MM 格式，供 datetime-local 使用)
+        function getCurrentDateTimeLocal(dayOffset = 0) {
+            const now = new Date();
+            now.setDate(now.getDate() + dayOffset);
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            return `${year}-${month}-${day}T${hours}:${minutes}`;
+        }
+
+        // 將 datetime-local 轉換為照片標準檔名格式 (YYYYMMDD_HHMMSS_第X根.jpg)
+        function formatPhotoFileName(dateTimeStr, bananaId) {
+            if (!dateTimeStr) {
+                dateTimeStr = getCurrentDateTimeLocal(0);
+            }
+            const cleaned = dateTimeStr.replace(/[-:]/g, '').replace('T', '_');
+            const sec = String(new Date().getSeconds()).padStart(2, '0');
+            return `${cleaned}${sec}_第${bananaId}根.jpg`;
+        }
+
+        // 根據黑斑面積比例 (%) 自動計算 BDI 等級 (1~7級)
+        function calculateBDIByRatio(ratio) {
+            if (ratio <= 0) return 1;
+            if (ratio <= 10) return 2;
+            if (ratio <= 25) return 3;
+            if (ratio <= 50) return 4;
+            if (ratio <= 75) return 5;
+            if (ratio <= 90) return 6;
+            return 7;
+        }
+
+        // 取得 BDI 級數對應的色彩標籤樣式
+        function getBDIBadgeClass(bdi) {
+            const map = {
+                1: 'bg-lime-100 text-lime-800 border-lime-300',
+                2: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+                3: 'bg-amber-100 text-amber-800 border-amber-300',
+                4: 'bg-orange-100 text-orange-800 border-orange-300',
+                5: 'bg-orange-200 text-red-800 border-orange-400',
+                6: 'bg-red-200 text-red-900 border-orange-400',
+                7: 'bg-stone-800 text-white border-stone-950'
+            };
+            return map[bdi] || 'bg-slate-100 text-slate-800';
+        }
+
+        // 計算單筆紀錄的「品質劣化總分」(BDI 1~7 + 軟硬 0~5 + 果皮 0~2 + 發霉 0~2 + 異味 0~2，最高 18 分)
+        function calculateTotalDeterioration(entry) {
+            const bdi = Number(entry.bdi) || 1;
+            const firmness = Number(entry.firmness) || 0;
+            const peel = Number(entry.peelIntegrity) || 0;
+            const mold = Number(entry.stemMold) || 0;
+            const odor = Number(entry.odor) || 0;
+            return bdi + firmness + peel + mold + odor;
+        }
+
+        // 應用程式核心狀態
+        let appState = {
+            researcher: '劉耘愷',
+            fridgeTemp: 4.5,
+            bananas: JSON.parse(JSON.stringify(DEFAULT_BANANAS)),
+            days: []
+        };
+
+        // 建立單一天的 7 根香蕉預設紀錄物件（支援 Day 0 起始）
+        function createDayRecords(dayNumber, prevDayRecords = null) {
+            const dt = getCurrentDateTimeLocal(0);
+            const entries = appState.bananas.map((b, idx) => {
+                const prev = prevDayRecords ? prevDayRecords.entries[idx] : null;
+                const alreadyRotten = prev ? prev.isRotten : false;
+                return {
+                    bananaId: b.id,
+                    dateTime: dt,
+                    weight: prev && alreadyRotten ? prev.weight : '',
+                    totalGrids: prev ? prev.totalGrids : 100,
+                    spotGrids: prev && alreadyRotten ? prev.spotGrids : 0,
+                    bdi: prev && alreadyRotten ? 7 : 1,
+                    firmness: prev && alreadyRotten ? 5 : (dayNumber === 0 ? 1 : 2),
+                    peelIntegrity: prev && alreadyRotten ? (prev.peelIntegrity ?? 0) : 0,
+                    stemMold: prev && alreadyRotten ? (prev.stemMold ?? 0) : 0,
+                    odor: prev && alreadyRotten ? (prev.odor ?? 0) : 0,
+                    appearance: alreadyRotten ? '已達腐爛終點' : '',
+                    photoDataUrl: null,
+                    photoFileName: formatPhotoFileName(dt, b.id),
+                    isRotten: alreadyRotten,
+                    note: alreadyRotten ? `第 ${prev.rottenDay ?? dayNumber - 1} 天已達腐爛終點` : '',
+                    rottenDay: prev ? prev.rottenDay : null
+                };
+            });
+            return {
+                day: dayNumber,
+                entries: entries
+            };
+        }
+
+        // 初始化載入資料（預設建立 Day 0 基準日）
+        function initApp() {
+            const savedGasUrl = localStorage.getItem(GAS_URL_KEY);
+            if (savedGasUrl) {
+                const gasInput = document.getElementById('gas-url-input');
+                if (gasInput) gasInput.value = savedGasUrl;
+            }
+
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.days) && parsed.days.length > 0) {
+                        if (parsed.fridgeTemp === undefined || parsed.fridgeTemp === null || parsed.fridgeTemp === '') {
+                            parsed.fridgeTemp = 4.5;
+                        }
+                        appState = parsed;
+                    } else {
+                        appState.days = [createDayRecords(0)];
+                    }
+                } else {
+                    appState.days = [createDayRecords(0)];
+                }
+            } catch (e) {
+                console.error('讀取本機存檔失敗，建立新紀錄表', e);
+                appState.days = [createDayRecords(0)];
+            }
+
+            syncFridgeTempUI();
+            renderBananaMethodsConfig();
+            updateDayFilterOptions();
+            updateWallFilterOptions();
+            renderRecordsTable();
+            renderSummaryCards();
+            renderTrendChart();
+            renderPhotoEvolutionWall();
+        }
+
+        function syncFridgeTempUI() {
+            const tempVal = appState.fridgeTemp !== undefined ? appState.fridgeTemp : 4.5;
+            const inputEl = document.getElementById('fridge-temp-input');
+            const bannerEl = document.getElementById('fridge-temp-banner');
+            if (inputEl) inputEl.value = tempVal;
+            if (bannerEl) bannerEl.textContent = tempVal;
+        }
+
+        function updateFridgeTemp(val) {
+            const parsed = parseFloat(val);
+            appState.fridgeTemp = isNaN(parsed) ? 4.5 : parsed;
+            syncFridgeTempUI();
+            saveState();
+            showToast(`❄️ 已更新冰箱冷藏設定溫度為 ${appState.fridgeTemp} °C`, '❄️');
+        }
+
+        function saveGasUrl(url) {
+            localStorage.setItem(GAS_URL_KEY, url.trim());
+            showToast('已儲存 Google Apps Script 自動同步網址！', '🔗');
+        }
+
+        // 儲存狀態至 localStorage
+        function saveState(showStatus = true) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                if (showStatus) {
+                    const badge = document.getElementById('save-status-badge');
+                    const nowTime = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    badge.textContent = `✅ 已自動儲存 (${nowTime})`;
+                }
+            } catch (e) {
+                showToast('⚠️ 瀏覽器暫存空間接近上限，建議先點擊「打包下載照片」與「匯出 CSV」！', '⚠️');
+            }
+        }
+
+        // ==========================================
+        // 2. 渲染 7 根香蕉保存方法設定區
+        // ==========================================
+        function renderBananaMethodsConfig() {
+            const container = document.getElementById('banana-methods-list');
+            container.innerHTML = appState.bananas.map((b, idx) => `
+                <div class="flex items-center gap-2 bg-amber-50/70 border border-amber-200 rounded-xl px-2.5 py-1.5">
+                    <span class="font-extrabold text-amber-900 text-xs shrink-0 bg-amber-200 px-2 py-1 rounded-lg">${b.label}</span>
+                    <input type="text" value="${escapeHtml(b.method)}"
+                           onchange="updateBananaMethod(${idx}, this.value)"
+                           class="w-full text-xs font-medium text-slate-800 bg-white border border-amber-200 rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500"
+                           placeholder="輸入保存方法...">
+                </div>
+            `).join('');
+        }
+
+        function updateBananaMethod(index, newMethod) {
+            appState.bananas[index].method = newMethod.trim() || DEFAULT_BANANAS[index].method;
+            saveState();
+            updateWallFilterOptions();
+            renderRecordsTable();
+            renderSummaryCards();
+            renderTrendChart();
+            renderPhotoEvolutionWall();
+            showToast(`已更新${appState.bananas[index].label}的保存方法！`);
+        }
+
+        // ==========================================
+        // 3. 渲染每日觀察記錄大表
+        // ==========================================
+        function updateDayFilterOptions() {
+            const select = document.getElementById('day-filter');
+            const currentVal = select.value;
+            const firstDayNum = appState.days[0]?.day ?? 0;
+            const lastDayNum = appState.days[appState.days.length - 1]?.day ?? 0;
+            let html = `<option value="ALL">顯示全部天數（Day ${firstDayNum} ～ Day ${lastDayNum} 總覽）</option>`;
+            appState.days.forEach(d => {
+                const labelSuffix = d.day === 0 ? ' (初始基準日)' : '';
+                html += `<option value="${d.day}">僅顯示 Day ${d.day}${labelSuffix}</option>`;
+            });
+            select.innerHTML = html;
+            if (currentVal !== 'ALL' && appState.days.some(d => d.day === Number(currentVal))) {
+                select.value = currentVal;
+            } else {
+                select.value = 'ALL';
+            }
+
+            document.getElementById('total-days-count').textContent = appState.days.length;
+            const nextNum = lastDayNum + 1;
+            document.getElementById('next-day-num').textContent = nextNum;
+            document.getElementById('next-day-num-bottom').textContent = nextNum;
+        }
+
+        function renderRecordsTable() {
+            const tbody = document.getElementById('records-tbody');
+            const filterVal = document.getElementById('day-filter').value;
+            const baseEntries = appState.days[0] ? appState.days[0].entries : [];
+
+            let rowsHtml = '';
+
+            appState.days.forEach((dayObj, dayIdx) => {
+                if (filterVal !== 'ALL' && Number(filterVal) !== dayObj.day) {
+                    return;
+                }
+
+                const dayTitleLabel = dayObj.day === 0
+                    ? `📆 Day 0（初始基準日：分切單根與初始測量）— 劉耘愷`
+                    : `📆 第 ${dayObj.day} 天觀察紀錄（Day ${dayObj.day}）— 劉耘愷`;
+
+                // 每一天的分隔標題橫幅列
+                rowsHtml += `
+                    <tr class="bg-amber-100/90 border-t-2 border-amber-400">
+                        <td colspan="13" class="py-2 px-4 font-extrabold text-amber-950 text-sm">
+                            <div class="flex items-center justify-between">
+                                <span>${dayTitleLabel}</span>
+                                <span class="text-xs font-normal text-amber-800">請依序記錄 7 根香蕉重量、方格紙黑斑格數、4項品質評分並上傳照片</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+
+                dayObj.entries.forEach((entry, bIdx) => {
+                    const bananaInfo = appState.bananas[bIdx];
+
+                    // 計算失重率（與 Day 0 比較）
+                    const baseWeight = parseFloat(baseEntries[bIdx]?.weight);
+                    const currWeight = parseFloat(entry.weight);
+                    let weightLossHtml = dayObj.day === 0
+                        ? '<span class="text-[11px] text-slate-400">初始基準重量</span>'
+                        : '<span class="text-[11px] text-slate-400">待輸入初始重</span>';
+                    if (dayObj.day > 0 && !isNaN(baseWeight) && baseWeight > 0 && !isNaN(currWeight) && currWeight > 0) {
+                        const lossPct = (((baseWeight - currWeight) / baseWeight) * 100).toFixed(1);
+                        const colorCls = lossPct > 5 ? 'text-rose-600 font-bold' : 'text-slate-600';
+                        weightLossHtml = `<span class="text-[11px] ${colorCls}">失重 ${lossPct}%</span>`;
+                    }
+
+                    // 計算黑斑面積比例 (%)
+                    const totalG = parseFloat(entry.totalGrids) || 0;
+                    const spotG = parseFloat(entry.spotGrids) || 0;
+                    let ratioPct = 0;
+                    if (totalG > 0 && spotG >= 0) {
+                        ratioPct = Math.min(100, Math.max(0, (spotG / totalG) * 100));
+                    }
+                    const ratioStr = ratioPct.toFixed(1);
+                    const bdiBadgeClass = getBDIBadgeClass(Number(entry.bdi));
+
+                    // 計算品質劣化總分
+                    const totalScore = calculateTotalDeterioration(entry);
+                    const scoreColorCls = totalScore >= 14
+                        ? 'bg-rose-600 text-white'
+                        : totalScore >= 9
+                            ? 'bg-orange-100 text-orange-900 border border-orange-300'
+                            : 'bg-emerald-50 text-emerald-900 border border-emerald-200';
+
+                    // 若已勾選腐爛終點，給予淡灰紅背景提示
+                    const rowBgClass = entry.isRotten ? 'bg-stone-100/90' : (bIdx % 2 === 0 ? 'bg-white' : 'bg-amber-50/25');
+
+                    rowsHtml += `
+                        <tr class="${rowBgClass} hover:bg-amber-50/70 transition align-top">
+                            <!-- 1. 實驗天數 -->
+                            <td class="p-2 border-r border-slate-200 text-center font-extrabold text-slate-700">
+                                <span class="inline-block ${dayObj.day === 0 ? 'bg-amber-200 text-amber-950' : 'bg-slate-200 text-slate-800'} px-2.5 py-1 rounded-lg text-xs">Day ${dayObj.day}</span>
+                            </td>
+
+                            <!-- 2. 觀察日期與時間 -->
+                            <td class="p-2 border-r border-slate-200">
+                                <input type="datetime-local" value="${entry.dateTime}"
+                                       onchange="updateEntryField(${dayIdx}, ${bIdx}, 'dateTime', this.value)"
+                                       class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-amber-500 font-mono">
+                                <div class="mt-1 text-[10px] text-slate-500 truncate" title="自動命名照片檔名：${entry.photoFileName}">
+                                    🏷️ <span class="font-mono text-slate-700">${entry.photoFileName}</span>
+                                </div>
+                            </td>
+
+                            <!-- 3. 香蕉編號與保存法（逐根資料夾標籤） -->
+                            <td class="p-2 border-r border-slate-200">
+                                <div class="font-extrabold text-slate-900 text-sm">${bananaInfo.label}</div>
+                                <div class="text-xs text-amber-900 font-medium mt-0.5">${escapeHtml(bananaInfo.method)}</div>
+                                <div class="mt-1 inline-block text-[10px] bg-sky-50 text-sky-800 border border-sky-200 px-1.5 py-0.5 rounded">
+                                    📁 資料夾：${bananaInfo.label}
+                                </div>
+                            </td>
+
+                            <!-- 4. 電子秤重量 (g) -->
+                            <td class="p-2 border-r border-slate-200 text-center">
+                                <input type="number" step="0.1" min="0" value="${entry.weight}"
+                                       placeholder="例如 145.5"
+                                       onchange="updateEntryField(${dayIdx}, ${bIdx}, 'weight', this.value)"
+                                       class="w-full text-center font-bold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-amber-500">
+                                <div class="mt-1">${weightLossHtml}</div>
+                            </td>
+
+                            <!-- 5. 方格紙測量（黑斑格數 / 總格數） -->
+                            <td class="p-2 border-r border-slate-200">
+                                <div class="flex items-center justify-center gap-1 text-xs">
+                                    <div class="w-1/2">
+                                        <label class="block text-[10px] text-slate-500 text-center mb-0.5">黑斑格數</label>
+                                        <input type="number" step="0.5" min="0" value="${entry.spotGrids}"
+                                               onchange="updateGridAndBDI(${dayIdx}, ${bIdx}, 'spotGrids', this.value)"
+                                               class="w-full text-center font-bold text-amber-900 bg-amber-50/60 border border-amber-300 rounded-lg py-1 px-1 focus:outline-none focus:border-amber-600">
+                                    </div>
+                                    <span class="font-bold text-slate-400 pt-3">/</span>
+                                    <div class="w-1/2">
+                                        <label class="block text-[10px] text-slate-500 text-center mb-0.5">總格數</label>
+                                        <input type="number" step="1" min="1" value="${entry.totalGrids}"
+                                               onchange="updateGridAndBDI(${dayIdx}, ${bIdx}, 'totalGrids', this.value)"
+                                               class="w-full text-center font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg py-1 px-1 focus:outline-none focus:border-amber-500">
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- 6. 黑斑面積比例 (%) & 自動換算 BDI 級數 -->
+                            <td class="p-2 border-r border-slate-200 text-center">
+                                <div class="text-xs font-extrabold text-slate-700 mb-1">
+                                    黑斑占 <span class="text-base text-amber-700 font-mono">${ratioStr}%</span>
+                                </div>
+                                <select onchange="updateEntryField(${dayIdx}, ${bIdx}, 'bdi', Number(this.value))"
+                                        class="w-full text-xs font-extrabold border rounded-lg px-1.5 py-1 cursor-pointer focus:outline-none ${bdiBadgeClass}">
+                                    <option value="1" ${entry.bdi == 1 ? 'selected' : ''}>BDI 1 級 (0% 全黃)</option>
+                                    <option value="2" ${entry.bdi == 2 ? 'selected' : ''}>BDI 2 級 (1~10%)</option>
+                                    <option value="3" ${entry.bdi == 3 ? 'selected' : ''}>BDI 3 級 (11~25%)</option>
+                                    <option value="4" ${entry.bdi == 4 ? 'selected' : ''}>BDI 4 級 (26~50%)</option>
+                                    <option value="5" ${entry.bdi == 5 ? 'selected' : ''}>BDI 5 級 (51~75%)</option>
+                                    <option value="6" ${entry.bdi == 6 ? 'selected' : ''}>BDI 6 級 (76~90%)</option>
+                                    <option value="7" ${entry.bdi == 7 ? 'selected' : ''}>BDI 7 級 (91~100% 腐爛)</option>
+                                </select>
+                            </td>
+
+                            <!-- 7. 【新增】軟硬程度 (0~5分) -->
+                            <td class="p-2 border-r border-slate-200 bg-amber-50/20">
+                                <select onchange="updateEntryField(${dayIdx}, ${bIdx}, 'firmness', Number(this.value))"
+                                        class="w-full text-xs font-bold border border-amber-300 rounded-lg px-2 py-1.5 bg-white text-slate-800 cursor-pointer focus:outline-none focus:border-amber-600">
+                                    <option value="0" ${entry.firmness == 0 ? 'selected' : ''}>0 - 很硬</option>
+                                    <option value="1" ${entry.firmness == 1 ? 'selected' : ''}>1 - 稍硬</option>
+                                    <option value="2" ${entry.firmness == 2 ? 'selected' : ''}>2 - 正常成熟、適度有彈性</option>
+                                    <option value="3" ${entry.firmness == 3 ? 'selected' : ''}>3 - 偏軟</option>
+                                    <option value="4" ${entry.firmness == 4 ? 'selected' : ''}>4 - 很軟</option>
+                                    <option value="5" ${entry.firmness == 5 ? 'selected' : ''}>5 - 糊狀、明顯失去組織</option>
+                                </select>
+                            </td>
+
+                            <!-- 8. 【新增】果皮完整性 (0~2分) -->
+                            <td class="p-2 border-r border-slate-200 bg-sky-50/20">
+                                <select onchange="updateEntryField(${dayIdx}, ${bIdx}, 'peelIntegrity', Number(this.value))"
+                                        class="w-full text-xs font-bold border border-sky-300 rounded-lg px-2 py-1.5 bg-white text-slate-800 cursor-pointer focus:outline-none focus:border-sky-600">
+                                    <option value="0" ${entry.peelIntegrity == 0 ? 'selected' : ''}>0 - 果皮完整</option>
+                                    <option value="1" ${entry.peelIntegrity == 1 ? 'selected' : ''}>1 - 局部裂開或破損</option>
+                                    <option value="2" ${entry.peelIntegrity == 2 ? 'selected' : ''}>2 - 大量破裂或明顯破損</option>
+                                </select>
+                            </td>
+
+                            <!-- 9. 【新增】蒂頭發霉 (0~2分) -->
+                            <td class="p-2 border-r border-slate-200 bg-emerald-50/20">
+                                <select onchange="updateEntryField(${dayIdx}, ${bIdx}, 'stemMold', Number(this.value))"
+                                        class="w-full text-xs font-bold border border-emerald-300 rounded-lg px-2 py-1.5 bg-white text-slate-800 cursor-pointer focus:outline-none focus:border-emerald-600">
+                                    <option value="0" ${entry.stemMold == 0 ? 'selected' : ''}>0 - 沒有發霉</option>
+                                    <option value="1" ${entry.stemMold == 1 ? 'selected' : ''}>1 - 局部發霉</option>
+                                    <option value="2" ${entry.stemMold == 2 ? 'selected' : ''}>2 - 明顯或大量發霉</option>
+                                </select>
+                            </td>
+
+                            <!-- 10. 【新增】異味 (0~2分) -->
+                            <td class="p-2 border-r border-slate-200 bg-purple-50/20">
+                                <select onchange="updateEntryField(${dayIdx}, ${bIdx}, 'odor', Number(this.value))"
+                                        class="w-full text-xs font-bold border border-purple-300 rounded-lg px-2 py-1.5 bg-white text-slate-800 cursor-pointer focus:outline-none focus:border-purple-600">
+                                    <option value="0" ${entry.odor == 0 ? 'selected' : ''}>0 - 沒有異味</option>
+                                    <option value="1" ${entry.odor == 1 ? 'selected' : ''}>1 - 有輕微異味</option>
+                                    <option value="2" ${entry.odor == 2 ? 'selected' : ''}>2 - 有明顯酸臭或腐敗氣味</option>
+                                </select>
+                            </td>
+
+                            <!-- 11. 【新增】品質劣化總分 -->
+                            <td class="p-2 border-r border-slate-200 text-center align-middle">
+                                <div class="inline-flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl font-extrabold ${scoreColorCls}">
+                                    <span class="text-base font-mono">${totalScore} 分</span>
+                                    <span class="text-[10px] font-normal opacity-80">/ 18 分</span>
+                                </div>
+                            </td>
+
+                            <!-- 12. 每日實驗照片上傳（自動依日期時間命名 + 縮圖預覽） -->
+                            <td class="p-2 border-r border-slate-200 text-center">
+                                ${entry.photoDataUrl ? `
+                                    <div class="space-y-1.5">
+                                        <div class="relative group inline-block">
+                                            <img src="${entry.photoDataUrl}" alt="${entry.photoFileName}"
+                                                 class="h-20 w-28 object-cover rounded-lg border-2 border-amber-400 shadow-xs mx-auto">
+                                        </div>
+                                        <div class="text-[10px] font-mono text-emerald-700 font-bold break-all">
+                                            ✅ ${entry.photoFileName}
+                                        </div>
+                                        <div class="flex items-center justify-center gap-1">
+                                            <button onclick="triggerPhotoUpload(${dayIdx}, ${bIdx})" class="text-[11px] bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded cursor-pointer">
+                                                重拍/更換
+                                            </button>
+                                            <button onclick="downloadSinglePhoto(${dayIdx}, ${bIdx})" class="text-[11px] bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold px-2 py-0.5 rounded cursor-pointer" title="下載已依日期時間命名的照片">
+                                                ⬇️ 下載此照
+                                            </button>
+                                        </div>
+                                    </div>
+                                ` : `
+                                    <div class="py-1">
+                                        <button onclick="triggerPhotoUpload(${dayIdx}, ${bIdx})"
+                                                class="w-full bg-sky-50 hover:bg-sky-100 text-sky-800 border-2 border-dashed border-sky-300 font-bold py-2.5 px-2 rounded-xl text-xs transition flex flex-col items-center justify-center gap-1 cursor-pointer">
+                                            <span class="text-base">📷 上傳 / 拍攝照片</span>
+                                            <span class="text-[10px] text-slate-500 font-normal">自動命名：${entry.photoFileName}</span>
+                                        </button>
+                                    </div>
+                                `}
+                            </td>
+
+                            <!-- 13. 腐爛終點勾選與外觀備註 -->
+                            <td class="p-2">
+                                <label class="flex items-center gap-1.5 text-xs font-bold ${entry.isRotten ? 'text-rose-700' : 'text-slate-700'} cursor-pointer mb-1.5">
+                                    <input type="checkbox" ${entry.isRotten ? 'checked' : ''}
+                                           onchange="toggleRottenStatus(${dayIdx}, ${bIdx}, this.checked)"
+                                           class="w-4 h-4 accent-rose-600 rounded cursor-pointer">
+                                    <span>已達腐爛終點</span>
+                                </label>
+                                <textarea rows="2"
+                                          placeholder="補充外觀斑點分布或特殊現象備註..."
+                                          onchange="updateEntryField(${dayIdx}, ${bIdx}, 'note', this.value)"
+                                          class="w-full text-xs border border-slate-300 rounded-lg p-1.5 focus:outline-none focus:border-amber-500 resize-y">${escapeHtml(entry.note)}</textarea>
+                            </td>
+                        </tr>
+                    `;
+                });
+            });
+
+            tbody.innerHTML = rowsHtml;
+        }
+
+        // ==========================================
+        // 4. 資料更新與自動計算邏輯
+        // ==========================================
+        function updateEntryField(dayIdx, bIdx, field, value) {
+            const entry = appState.days[dayIdx].entries[bIdx];
+            entry[field] = value;
+
+            // 若修改了日期時間，同步更新照片檔名
+            if (field === 'dateTime') {
+                entry.photoFileName = formatPhotoFileName(value, entry.bananaId);
+            }
+
+            // 若手動將 BDI 選為 7 級，或軟硬程度選為 5 分（糊狀），提示並標記腐爛終點
+            if ((field === 'bdi' && Number(value) === 7) || (field === 'firmness' && Number(value) === 5)) {
+                if (!entry.isRotten) {
+                    entry.isRotten = true;
+                    entry.rottenDay = appState.days[dayIdx].day;
+                    showToast(`已將第${entry.bananaId}根標記為腐爛終點（Day ${entry.rottenDay}）！`, '🏁');
+                }
+            }
+
+            saveState();
+            renderRecordsTable();
+            renderSummaryCards();
+            renderTrendChart();
+            renderPhotoEvolutionWall();
+        }
+
+        // 輸入方格紙格數時，自動計算黑斑比例並換算 BDI 等級
+        function updateGridAndBDI(dayIdx, bIdx, field, rawValue) {
+            const entry = appState.days[dayIdx].entries[bIdx];
+            const val = Math.max(0, parseFloat(rawValue) || 0);
+            entry[field] = val;
+
+            const totalG = parseFloat(entry.totalGrids) || 100;
+            const spotG = parseFloat(entry.spotGrids) || 0;
+            const ratio = Math.min(100, Math.max(0, (spotG / totalG) * 100));
+            const autoBDI = calculateBDIByRatio(ratio);
+
+            entry.bdi = autoBDI;
+            if (autoBDI === 7 && !entry.isRotten) {
+                entry.isRotten = true;
+                entry.rottenDay = appState.days[dayIdx].day;
+            }
+
+            saveState();
+            renderRecordsTable();
+            renderSummaryCards();
+            renderTrendChart();
+            renderPhotoEvolutionWall();
+        }
+
+        function toggleRottenStatus(dayIdx, bIdx, checked) {
+            const entry = appState.days[dayIdx].entries[bIdx];
+            entry.isRotten = checked;
+            if (checked) {
+                entry.bdi = 7;
+                entry.rottenDay = appState.days[dayIdx].day;
+                showToast(`已記錄第${entry.bananaId}根於 Day ${entry.rottenDay} 達到腐爛終點！`, '🏁');
+            } else {
+                entry.rottenDay = null;
+            }
+            saveState();
+            renderRecordsTable();
+            renderSummaryCards();
+            renderTrendChart();
+            renderPhotoEvolutionWall();
+        }
+
+        // 新增下一天觀察紀錄
+        function addNewDay() {
+            const lastDayNum = appState.days[appState.days.length - 1]?.day ?? 0;
+            const nextDayNum = lastDayNum + 1;
+            const prevDay = appState.days[appState.days.length - 1];
+            const newDayObj = createDayRecords(nextDayNum, prevDay);
+            appState.days.push(newDayObj);
+
+            saveState();
+            updateDayFilterOptions();
+            renderRecordsTable();
+            renderSummaryCards();
+            renderTrendChart();
+            renderPhotoEvolutionWall();
+            showToast(`已新增第 ${nextDayNum} 天（Day ${nextDayNum}）的 7 根香蕉觀察欄位！`, '📅');
+        }
+
+        // 刪除最後一天
+        function deleteLastDay() {
+            if (appState.days.length <= 1) {
+                showToast('至少需保留起始日觀察紀錄，無法再刪除！', '⚠️');
+                return;
+            }
+            const removedDay = appState.days.pop();
+            saveState();
+            updateDayFilterOptions();
+            renderRecordsTable();
+            renderSummaryCards();
+            renderTrendChart();
+            renderPhotoEvolutionWall();
+            showToast(`已移除 Day ${removedDay.day} 的紀錄列。`, '🗑️');
+        }
+
+        // ==========================================
+        // 5. 照片拍攝上傳、自動加浮水印與打包下載功能
+        // ==========================================
+        let activePhotoTarget = null;
+
+        function triggerPhotoUpload(dayIdx, bIdx) {
+            activePhotoTarget = { dayIdx, bIdx };
+            const input = document.getElementById('hidden-photo-input');
+            input.value = '';
+            input.click();
+        }
+
+        document.getElementById('hidden-photo-input').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file || !activePhotoTarget) return;
+
+            const { dayIdx, bIdx } = activePhotoTarget;
+            const entry = appState.days[dayIdx].entries[bIdx];
+            const bananaInfo = appState.bananas[bIdx];
+            const dayNum = appState.days[dayIdx].day;
+
+            const reader = new FileReader();
+            reader.onload = function (evt) {
+                const img = new Image();
+                img.onload = function () {
+                    const maxDim = 960;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    // 加上實驗資訊與日期時間浮水印
+                    const barHeight = Math.max(32, Math.round(h * 0.065));
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                    ctx.fillRect(0, h - barHeight, w, barHeight);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.font = `bold ${Math.max(13, Math.round(barHeight * 0.48))}px sans-serif`;
+                    const watermarkText = `劉耘愷 | Day ${dayNum} | ${bananaInfo.label}(${bananaInfo.method}) | ${entry.dateTime.replace('T', ' ')}`;
+                    ctx.fillText(watermarkText, 12, h - Math.round(barHeight * 0.3));
+
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                    entry.photoDataUrl = compressedDataUrl;
+                    entry.photoFileName = formatPhotoFileName(entry.dateTime, entry.bananaId);
+
+                    saveState();
+                    renderRecordsTable();
+                    renderSummaryCards();
+                    renderPhotoEvolutionWall();
+                    showToast(`📸 已上傳並自動命名為：${entry.photoFileName}`, '📸');
+
+                    // 若有設定 Google Apps Script Web App URL，嘗試背景自動同步
+                    const gasUrl = localStorage.getItem(GAS_URL_KEY);
+                    if (gasUrl) {
+                        fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                folderName: `${bananaInfo.label}_${bananaInfo.method}`,
+                                fileName: entry.photoFileName,
+                                imageBase64: compressedDataUrl
+                            })
+                        }).catch(err => console.warn('背景同步雲端腳本失敗:', err));
+                    }
+                };
+                img.src = evt.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function downloadSinglePhoto(dayIdx, bIdx) {
+            const entry = appState.days[dayIdx].entries[bIdx];
+            if (!entry.photoDataUrl) return;
+            const link = document.createElement('a');
+            link.href = entry.photoDataUrl;
+            link.download = entry.photoFileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`⬇️ 已下載照片：${entry.photoFileName}`, '⬇️');
+        }
+
+        async function downloadAllPhotosZip() {
+            if (typeof JSZip === 'undefined') {
+                showToast('⚠️ 壓縮套件尚未載入完成，請稍後再試或使用單張下載！', '⚠️');
+                return;
+            }
+            const zip = new JSZip();
+            const rootFolder = zip.folder('香蕉照片並且[逐根]分資料夾照片檔名採用日期時間');
+            let photoCount = 0;
+
+            appState.days.forEach(dayObj => {
+                dayObj.entries.forEach((entry, bIdx) => {
+                    if (entry.photoDataUrl) {
+                        const bananaInfo = appState.bananas[bIdx];
+                        const subFolderName = `${bananaInfo.label}_${bananaInfo.method.replace(/[\\/:*?"<>|]/g, '_')}`;
+                        const subFolder = rootFolder.folder(subFolderName);
+                        const base64Data = entry.photoDataUrl.split(',')[1];
+                        subFolder.file(entry.photoFileName, base64Data, { base64: true });
+                        photoCount++;
+                    }
+                });
+            });
+
+            if (photoCount === 0) {
+                showToast('目前尚未上傳任何香蕉照片喔！請先在大表中上傳照片。', '📷');
+                return;
+            }
+
+            showToast(`⏳ 正在打包 ${photoCount} 張已依逐根分類的照片...`, '📦');
+            const blob = await zip.generateAsync({ type: 'blob' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            link.href = url;
+            link.download = `劉耘愷_香蕉照片逐根分資料夾_${todayStr}.zip`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(`✅ 已打包下載 ${photoCount} 張照片（已自動依逐根分好資料夾）！`, '📦');
+        }
+
+        // ==========================================
+        // 6. 匯出與匯入完整 CSV 檔案（含四項新增評分與總劣化分）
+        // ==========================================
+        function exportToCSV() {
+            const headers = [
+                '研究者姓名',
+                '冰箱冷藏設定溫度(°C)',
+                '實驗天數(Day)',
+                '觀察日期時間',
+                '香蕉編號',
+                '保存方法(操作變因)',
+                '電子秤重量(g)',
+                '失重率(%)',
+                '方格紙黑斑格數',
+                '方格紙總格數',
+                '黑斑面積比例(%)',
+                'BDI褐變指數(1-7級)',
+                '軟硬程度分數(0-5)',
+                '軟硬程度說明',
+                '果皮完整性分數(0-2)',
+                '果皮完整性說明',
+                '蒂頭發霉分數(0-2)',
+                '蒂頭發霉說明',
+                '異味分數(0-2)',
+                '異味說明',
+                '品質劣化總分(最高18分)',
+                '對應照片檔名(日期時間)',
+                '對應雲端逐根資料夾',
+                '是否達腐爛終點',
+                '外觀與觀察備註'
+            ];
+
+            const baseEntries = appState.days[0] ? appState.days[0].entries : [];
+            const rows = [headers];
+            const currentFridgeTemp = appState.fridgeTemp !== undefined ? appState.fridgeTemp : 4.5;
+
+            appState.days.forEach(dayObj => {
+                dayObj.entries.forEach((entry, bIdx) => {
+                    const bananaInfo = appState.bananas[bIdx];
+                    const baseWeight = parseFloat(baseEntries[bIdx]?.weight);
+                    const currWeight = parseFloat(entry.weight);
+                    let lossPctStr = '0.0%';
+                    if (dayObj.day > 0 && !isNaN(baseWeight) && baseWeight > 0 && !isNaN(currWeight) && currWeight > 0) {
+                        lossPctStr = (((baseWeight - currWeight) / baseWeight) * 100).toFixed(1) + '%';
+                    }
+
+                    const totalG = parseFloat(entry.totalGrids) || 0;
+                    const spotG = parseFloat(entry.spotGrids) || 0;
+                    const ratioPct = totalG > 0 ? Math.min(100, Math.max(0, (spotG / totalG) * 100)).toFixed(1) + '%' : '0.0%';
+
+                    const fScore = Number(entry.firmness) || 0;
+                    const pScore = Number(entry.peelIntegrity) || 0;
+                    const mScore = Number(entry.stemMold) || 0;
+                    const oScore = Number(entry.odor) || 0;
+                    const totalDeterioration = calculateTotalDeterioration(entry);
+
+                    const row = [
+                        appState.researcher,
+                        `${currentFridgeTemp}°C`,
+                        `Day ${dayObj.day}`,
+                        entry.dateTime.replace('T', ' '),
+                        bananaInfo.label,
+                        bananaInfo.method,
+                        entry.weight || '',
+                        lossPctStr,
+                        entry.spotGrids,
+                        entry.totalGrids,
+                        ratioPct,
+                        `BDI ${entry.bdi} 級`,
+                        fScore,
+                        FIRMNESS_LABELS[fScore] || '',
+                        pScore,
+                        PEEL_LABELS[pScore] || '',
+                        mScore,
+                        MOLD_LABELS[mScore] || '',
+                        oScore,
+                        ODOR_LABELS[oScore] || '',
+                        totalDeterioration,
+                        entry.photoDataUrl ? entry.photoFileName : '(未上傳照片)',
+                        `香蕉照片並且[逐根]分資料夾照片檔名採用日期時間/${bananaInfo.label}_${bananaInfo.method}`,
+                        entry.isRotten ? '是（已腐爛）' : '否',
+                        entry.note || entry.appearance || ''
+                    ];
+                    rows.push(row);
+                });
+            });
+
+            // 轉為 CSV 格式並處理逗號與換行跳脫
+            const csvContent = rows.map(row =>
+                row.map(cell => {
+                    const str = String(cell ?? '').replace(/"/g, '""');
+                    return `"${str}"`;
+                }).join(',')
+            ).join('\r\n');
+
+            // 加上 UTF-8 BOM (\uFEFF) 確保 Windows/Mac Excel 開啟繁體中文完全不亂碼
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            link.href = url;
+            link.download = `劉耘愷_香蕉保存與BDI品質每日觀察記錄表_${todayStr}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('📊 已成功匯出含四項品質評分的完整 CSV 實驗數據表！', '📊');
+        }
+
+        // 匯入舊 CSV 檔案還原數據
+        function triggerCsvImport() {
+            const input = document.getElementById('hidden-csv-input');
+            input.value = '';
+            input.click();
+        }
+
+        document.getElementById('hidden-csv-input').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (evt) {
+                try {
+                    const text = evt.target.result.replace(/^\uFEFF/, '');
+                    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+                    if (lines.length < 2) {
+                        showToast('CSV 檔案內容為空，無法匯入！', '⚠️');
+                        return;
+                    }
+
+                    // 簡易解析帶引號 CSV 行
+                    const parseCsvLine = (line) => {
+                        const res = [];
+                        let cur = '';
+                        let inQuotes = false;
+                        for (let i = 0; i < line.length; i++) {
+                            const ch = line[i];
+                            if (inQuotes) {
+                                if (ch === '"' && line[i + 1] === '"') {
+                                    cur += '"';
+                                    i++;
+                                } else if (ch === '"') {
+                                    inQuotes = false;
+                                } else {
+                                    cur += ch;
+                                }
+                            } else {
+                                if (ch === '"') {
+                                    inQuotes = true;
+                                } else if (ch === ',') {
+                                    res.push(cur);
+                                    cur = '';
+                                } else {
+                                    cur += ch;
+                                }
+                            }
+                        }
+                        res.push(cur);
+                        return res;
+                    };
+
+                    const dayMap = new Map();
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = parseCsvLine(lines[i]);
+                        if (cols.length < 11) continue;
+
+                        // 自動偵測是否含「冰箱冷藏設定溫度(°C)」欄位（新版為 25 欄）
+                        const hasTempCol = cols.length >= 25;
+                        const offset = hasTempCol ? 1 : 0;
+
+                        if (hasTempCol && cols[1]) {
+                            const parsedTemp = parseFloat(cols[1].replace(/[^0-9.-]/g, ''));
+                            if (!isNaN(parsedTemp)) {
+                                appState.fridgeTemp = parsedTemp;
+                            }
+                        }
+
+                        const dayNum = parseInt(cols[1 + offset].replace(/[^0-9]/g, ''), 10);
+                        const bId = parseInt(cols[3 + offset].replace(/[^0-9]/g, ''), 10);
+                        if (isNaN(dayNum) || isNaN(bId) || bId < 1 || bId > 7) continue;
+
+                        if (cols[4 + offset]) {
+                            appState.bananas[bId - 1].method = cols[4 + offset];
+                        }
+
+                        if (!dayMap.has(dayNum)) {
+                            dayMap.set(dayNum, createDayRecords(dayNum));
+                        }
+                        const dayObj = dayMap.get(dayNum);
+                        const entry = dayObj.entries[bId - 1];
+
+                        if (cols[2 + offset]) entry.dateTime = cols[2 + offset].trim().replace(' ', 'T').slice(0, 16);
+                        entry.weight = cols[5 + offset] || '';
+                        entry.spotGrids = parseFloat(cols[7 + offset]) || 0;
+                        entry.totalGrids = parseFloat(cols[8 + offset]) || 100;
+                        entry.bdi = parseInt(cols[10 + offset].replace(/[^0-9]/g, ''), 10) || 1;
+
+                        // 支援 24 欄與 25 欄 CSV 格式
+                        if (cols.length >= 24) {
+                            entry.firmness = parseInt(cols[11 + offset], 10) || 0;
+                            entry.peelIntegrity = parseInt(cols[13 + offset], 10) || 0;
+                            entry.stemMold = parseInt(cols[15 + offset], 10) || 0;
+                            entry.odor = parseInt(cols[17 + offset], 10) || 0;
+                            entry.isRotten = cols[22 + offset].includes('是');
+                            entry.note = cols[23 + offset] || '';
+                        } else {
+                            entry.isRotten = (cols[14] || '').includes('是');
+                            entry.note = cols[15] || '';
+                        }
+                        if (entry.isRotten) entry.rottenDay = dayNum;
+                        entry.photoFileName = formatPhotoFileName(entry.dateTime, bId);
+                    }
+
+                    const sortedDays = Array.from(dayMap.keys()).sort((a, b) => a - b).map(k => dayMap.get(k));
+                    if (sortedDays.length > 0) {
+                        appState.days = sortedDays;
+                        saveState();
+                        syncFridgeTempUI();
+                        renderBananaMethodsConfig();
+                        updateDayFilterOptions();
+                        updateWallFilterOptions();
+                        renderRecordsTable();
+                        renderSummaryCards();
+                        renderTrendChart();
+                        renderPhotoEvolutionWall();
+                        showToast(`已成功匯入 ${sortedDays.length} 天的 CSV 實驗紀錄！`, '📂');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('CSV 格式解析失敗，請確認檔案是否正確！', '⚠️');
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        // ==========================================
+        // 7. 渲染底部 7 根香蕉實驗統計摘要卡片（支援點擊任一儲存格快速編輯）
+        // ==========================================
+        function getBananaSurvivalDays(bananaIdx) {
+            let maxSurvivalDay = appState.days[appState.days.length - 1]?.day ?? 0;
+            for (let i = 0; i < appState.days.length; i++) {
+                const dObj = appState.days[i];
+                const ent = dObj.entries[bananaIdx];
+                if (ent && ent.isRotten) {
+                    maxSurvivalDay = ent.rottenDay ?? dObj.day;
+                    break;
+                }
+            }
+            const isFinished = appState.days.some(dObj => dObj.entries[bananaIdx]?.isRotten);
+            return { days: maxSurvivalDay, isFinished };
+        }
+
+        function renderSummaryCards() {
+            const container = document.getElementById('summary-cards-grid');
+            const latestDayIdx = appState.days.length - 1;
+            const latestDay = appState.days[latestDayIdx];
+
+            container.innerHTML = appState.bananas.map((b, idx) => {
+                const latestEntry = latestDay.entries[idx];
+                const totalG = parseFloat(latestEntry.totalGrids) || 100;
+                const spotG = parseFloat(latestEntry.spotGrids) || 0;
+                const ratioNum = totalG > 0 ? Math.min(100, Math.max(0, (spotG / totalG) * 100)) : 0;
+                const ratioStr = ratioNum.toFixed(1);
+                const totalDeterioration = calculateTotalDeterioration(latestEntry);
+                const barWidthPct = Math.min(100, Math.round((totalDeterioration / 18) * 100));
+
+                const survivalInfo = getBananaSurvivalDays(idx);
+                const survivalText = survivalInfo.isFinished
+                    ? `🏁 ${survivalInfo.days} 天（已達腐爛終點）`
+                    : `⏳ ${survivalInfo.days} 天（持續觀察中）`;
+
+                const weightDisplay = latestEntry.weight !== '' && latestEntry.weight !== null && latestEntry.weight !== undefined
+                    ? `${latestEntry.weight} g`
+                    : '未輸入';
+
+                const fVal = Number(latestEntry.firmness) || 0;
+                const pVal = Number(latestEntry.peelIntegrity) || 0;
+                const mVal = Number(latestEntry.stemMold) || 0;
+                const oVal = Number(latestEntry.odor) || 0;
+
+                return `
+                    <div class="border ${latestEntry.isRotten ? 'border-stone-400 bg-stone-100/90' : 'border-amber-200 bg-amber-50/40'} rounded-2xl p-3.5 flex flex-col justify-between shadow-2xs">
+                        <div>
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <span class="font-extrabold text-amber-950 text-sm">${b.label}（最新 Day ${latestDay.day}）</span>
+                                <button type="button" onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'bdi')"
+                                        title="點擊快速修改 BDI 級數"
+                                        class="text-[11px] font-bold px-2 py-0.5 rounded-full border cursor-pointer hover:ring-2 hover:ring-amber-400 ${getBDIBadgeClass(Number(latestEntry.bdi))}">
+                                    BDI ${latestEntry.bdi} 級 ✎
+                                </button>
+                            </div>
+                            <div class="text-xs font-bold text-slate-800 mb-2.5 truncate" title="${escapeHtml(b.method)}">
+                                ${escapeHtml(b.method)}
+                            </div>
+
+                            <!-- 可點擊快速編輯的 9 項指標格子 -->
+                            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                                <div onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'weight')"
+                                     title="點擊快速編輯電子秤重量 (g)"
+                                     class="bg-white hover:bg-amber-100/70 border border-amber-200 rounded-lg p-1.5 cursor-pointer transition">
+                                    <div class="text-[10px] text-slate-500">⚖️ 重量 (g)</div>
+                                    <div class="font-extrabold text-slate-900 font-mono">${escapeHtml(weightDisplay)}</div>
+                                </div>
+
+                                <div onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'spotGrids')"
+                                     title="點擊快速編輯黑斑格數（自動重算比例與 BDI）"
+                                     class="bg-white hover:bg-amber-100/70 border border-amber-200 rounded-lg p-1.5 cursor-pointer transition">
+                                    <div class="text-[10px] text-slate-500">⬛ 黑斑比例</div>
+                                    <div class="font-extrabold text-amber-800 font-mono">${ratioStr}% <span class="text-[10px] font-normal text-slate-500">(${spotG}/${totalG})</span></div>
+                                </div>
+
+                                <div onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'firmness')"
+                                     title="點擊快速編輯軟硬程度 (0–5)"
+                                     class="bg-white hover:bg-amber-100/70 border border-amber-200 rounded-lg p-1.5 cursor-pointer transition">
+                                    <div class="text-[10px] text-slate-500">🤏 軟硬程度 (0–5)</div>
+                                    <div class="font-bold text-slate-800 truncate">${fVal}分 · ${FIRMNESS_LABELS[fVal]?.split(' - ')[1] || ''}</div>
+                                </div>
+
+                                <div onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'peelIntegrity')"
+                                     title="點擊快速編輯果皮完整性 (0–2)"
+                                     class="bg-white hover:bg-sky-100/70 border border-sky-200 rounded-lg p-1.5 cursor-pointer transition">
+                                    <div class="text-[10px] text-slate-500">🍌 果皮完整 (0–2)</div>
+                                    <div class="font-bold text-slate-800 truncate">${pVal}分 · ${PEEL_LABELS[pVal]?.split(' - ')[1] || ''}</div>
+                                </div>
+
+                                <div onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'stemMold')"
+                                     title="點擊快速編輯蒂頭發霉 (0–2)"
+                                     class="bg-white hover:bg-emerald-100/70 border border-emerald-200 rounded-lg p-1.5 cursor-pointer transition">
+                                    <div class="text-[10px] text-slate-500">🍄 蒂頭發霉 (0–2)</div>
+                                    <div class="font-bold text-slate-800 truncate">${mVal}分 · ${MOLD_LABELS[mVal]?.split(' - ')[1] || ''}</div>
+                                </div>
+
+                                <div onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'odor')"
+                                     title="點擊快速編輯異味 (0–2)"
+                                     class="bg-white hover:bg-purple-100/70 border border-purple-200 rounded-lg p-1.5 cursor-pointer transition">
+                                    <div class="text-[10px] text-slate-500">👃 異味 (0–2)</div>
+                                    <div class="font-bold text-slate-800 truncate">${oVal}分 · ${ODOR_LABELS[oVal]?.split(' - ')[1] || ''}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 照片、總保存天數與劣化進度 -->
+                        <div class="mt-2.5 pt-2 border-t border-amber-200/80 space-y-1.5 text-[11px]">
+                            <div class="flex items-center justify-between gap-2">
+                                <span onclick="openPhotoDetailModal(${latestDayIdx}, ${idx})"
+                                      title="點擊檢視最新照片與詳細數值"
+                                      class="inline-flex items-center gap-1 font-bold cursor-pointer px-2 py-0.5 rounded-lg ${latestEntry.photoDataUrl ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-slate-200/80 text-slate-600 hover:bg-slate-300'}">
+                                    ${latestEntry.photoDataUrl ? `<img src="${latestEntry.photoDataUrl}" class="w-4 h-4 rounded object-cover"> 照片已上傳 (放大)` : '📷 尚無照片 (查看)'}
+                                </span>
+                                <span onclick="quickEditSummaryCell(this, ${latestDayIdx}, ${idx}, 'isRotten')"
+                                      title="點擊切換腐爛終點狀態 / 總保存天數"
+                                      class="font-extrabold cursor-pointer hover:underline ${survivalInfo.isFinished ? 'text-rose-700' : 'text-emerald-700'}">
+                                    ${survivalText}
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between text-[10px] text-slate-600">
+                                <span>品質劣化總分：<strong>${totalDeterioration} / 18</strong></span>
+                                <span>${barWidthPct}%</span>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                                <div class="bg-amber-500 h-1.5 rounded-full" style="width: ${barWidthPct}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 點擊摘要卡片任一儲存格快速內嵌編輯
+        function quickEditSummaryCell(el, dayIdx, bIdx, field) {
+            if (el.dataset.editing === 'true') return;
+            el.dataset.editing = 'true';
+            const entry = appState.days[dayIdx].entries[bIdx];
+
+            const commitValue = (newVal) => {
+                el.dataset.editing = 'false';
+                if (field === 'spotGrids') {
+                    updateGridAndBDI(dayIdx, bIdx, 'spotGrids', newVal);
+                } else if (field === 'isRotten') {
+                    toggleRottenStatus(dayIdx, bIdx, Boolean(newVal));
+                } else if (['bdi', 'firmness', 'peelIntegrity', 'stemMold', 'odor'].includes(field)) {
+                    updateEntryField(dayIdx, bIdx, field, Number(newVal));
+                } else {
+                    updateEntryField(dayIdx, bIdx, field, newVal);
+                }
+            };
+
+            if (field === 'weight' || field === 'spotGrids') {
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.step = field === 'weight' ? '0.1' : '0.5';
+                input.value = entry[field] ?? '';
+                input.className = 'w-full text-xs font-bold border border-amber-500 rounded px-1.5 py-0.5 bg-white text-slate-900 focus:outline-none';
+                input.onclick = e => e.stopPropagation();
+                input.onkeydown = e => {
+                    if (e.key === 'Enter') commitValue(input.value);
+                    if (e.key === 'Escape') { el.dataset.editing = 'false'; renderSummaryCards(); }
+                };
+                input.onblur = () => commitValue(input.value);
+                el.innerHTML = '';
+                el.appendChild(input);
+                input.focus();
+                input.select();
+                return;
+            }
+
+            if (field === 'isRotten') {
+                const select = document.createElement('select');
+                select.className = 'text-xs font-bold border border-rose-400 rounded px-1.5 py-0.5 bg-white text-slate-900 focus:outline-none';
+                select.innerHTML = `
+                    <option value="false" ${!entry.isRotten ? 'selected' : ''}>觀察中（未腐爛）</option>
+                    <option value="true" ${entry.isRotten ? 'selected' : ''}>已達腐爛終點</option>
+                `;
+                select.onclick = e => e.stopPropagation();
+                select.onchange = () => commitValue(select.value === 'true');
+                select.onblur = () => commitValue(select.value === 'true');
+                el.innerHTML = '';
+                el.appendChild(select);
+                select.focus();
+                return;
+            }
+
+            const optionsMap = {
+                bdi: [[1, '1級 (0%)'], [2, '2級 (1~10%)'], [3, '3級 (11~25%)'], [4, '4級 (26~50%)'], [5, '5級 (51~75%)'], [6, '6級 (76~90%)'], [7, '7級 (91~100%)']],
+                firmness: Object.entries(FIRMNESS_LABELS),
+                peelIntegrity: Object.entries(PEEL_LABELS),
+                stemMold: Object.entries(MOLD_LABELS),
+                odor: Object.entries(ODOR_LABELS)
+            };
+
+            const select = document.createElement('select');
+            select.className = 'w-full text-xs font-bold border border-amber-500 rounded px-1 py-0.5 bg-white text-slate-900 focus:outline-none';
+            select.innerHTML = (optionsMap[field] || []).map(([val, text]) =>
+                `<option value="${val}" ${Number(entry[field]) === Number(val) ? 'selected' : ''}>${text}</option>`
+            ).join('');
+            select.onclick = e => e.stopPropagation();
+            select.onchange = () => commitValue(select.value);
+            select.onblur = () => commitValue(select.value);
+            el.innerHTML = '';
+            el.appendChild(select);
+            select.focus();
+        }
+
+        // ==========================================
+        // 7B. 多變因趨勢圖比較（Chart.js）
+        // ==========================================
+        let currentTrendMetric = 'spotRatio';
+        let trendChartInstance = null;
+
+        const TREND_METRIC_META = {
+            spotRatio: {
+                label: '黑斑面積比例 (%)',
+                desc: '比較 7 種保存方式在不同實驗天數下「黑斑面積比例 (%)」的變化情形。',
+                yMin: 0,
+                yMax: 100
+            },
+            bdi: {
+                label: 'BDI 褐變指數 (1–5)',
+                desc: '比較 7 種保存方式在不同實驗天數下「BDI 褐變指數 (1–5)」的變化情形（若超過 5 級亦會完整呈現）。',
+                yMin: 1,
+                yMax: 5
+            },
+            weight: {
+                label: '重量 (g)',
+                desc: '比較 7 種保存方式在不同實驗天數下「電子秤重量 (g)」的變化情形。',
+                yMin: undefined,
+                yMax: undefined
+            },
+            firmness: {
+                label: '軟硬程度 (0–5)',
+                desc: '比較 7 種保存方式在不同實驗天數下「軟硬程度評分 (0–5)」的變化情形。',
+                yMin: 0,
+                yMax: 5
+            },
+            odor: {
+                label: '異味 (0–2)',
+                desc: '比較 7 種保存方式在不同實驗天數下「異味評分 (0–2)」的變化情形。',
+                yMin: 0,
+                yMax: 2
+            }
+        };
+
+        const SERIES_COLORS = [
+            '#e11d48', // 第1根：玫瑰紅
+            '#0284c7', // 第2根：天藍
+            '#0d9488', // 第3根：青綠
+            '#d97706', // 第4根：琥珀橘
+            '#7c3aed', // 第5根：紫羅蘭
+            '#16a34a', // 第6根：翠綠
+            '#475569'  // 第7根：石板灰
+        ];
+
+        function switchTrendMetric(metricKey) {
+            if (!TREND_METRIC_META[metricKey]) return;
+            currentTrendMetric = metricKey;
+
+            document.querySelectorAll('.trend-tab-btn').forEach(btn => {
+                const isActive = btn.dataset.metric === metricKey;
+                btn.className = isActive
+                    ? 'trend-tab-btn bg-amber-500 text-slate-950 font-extrabold px-3 py-1.5 rounded-xl text-xs shadow-xs border border-amber-600 cursor-pointer transition'
+                    : 'trend-tab-btn bg-white hover:bg-amber-100 text-slate-700 font-bold px-3 py-1.5 rounded-xl text-xs border border-amber-300 cursor-pointer transition';
+            });
+
+            const meta = TREND_METRIC_META[metricKey];
+            const descEl = document.getElementById('trend-metric-desc');
+            if (descEl) descEl.textContent = meta.desc;
+
+            renderTrendChart();
+        }
+
+        function getMetricValueForEntry(entry, metricKey) {
+            if (!entry) return null;
+            if (metricKey === 'spotRatio') {
+                const totalG = parseFloat(entry.totalGrids) || 100;
+                const spotG = parseFloat(entry.spotGrids) || 0;
+                return totalG > 0 ? Number(Math.min(100, Math.max(0, (spotG / totalG) * 100)).toFixed(1)) : 0;
+            }
+            if (metricKey === 'bdi') {
+                return Number(entry.bdi) || 1;
+            }
+            if (metricKey === 'weight') {
+                const w = parseFloat(entry.weight);
+                return isNaN(w) ? null : w;
+            }
+            if (metricKey === 'firmness') {
+                return Number(entry.firmness) || 0;
+            }
+            if (metricKey === 'odor') {
+                return Number(entry.odor) || 0;
+            }
+            return null;
+        }
+
+        function renderTrendChart() {
+            const canvas = document.getElementById('multi-variable-trend-canvas');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            const labels = appState.days.map(d => `Day ${d.day}`);
+            const meta = TREND_METRIC_META[currentTrendMetric] || TREND_METRIC_META.spotRatio;
+
+            const datasets = appState.bananas.map((b, bIdx) => {
+                const color = SERIES_COLORS[bIdx % SERIES_COLORS.length];
+                const dataPoints = appState.days.map(dObj => getMetricValueForEntry(dObj.entries[bIdx], currentTrendMetric));
+                return {
+                    label: `${b.label}｜${b.method}`,
+                    data: dataPoints,
+                    borderColor: color,
+                    backgroundColor: color,
+                    tension: 0.25,
+                    borderWidth: 2.5,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    spanGaps: true
+                };
+            });
+
+            if (trendChartInstance) {
+                trendChartInstance.destroy();
+            }
+
+            trendChartInstance = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                boxWidth: 12,
+                                font: { size: 11, family: "'Noto Sans TC', 'Inter', sans-serif" }
+                            }
+                        },
+                        tooltip: {
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: currentTrendMetric !== 'bdi' && currentTrendMetric !== 'weight',
+                            min: meta.yMin,
+                            suggestedMax: meta.yMax,
+                            title: {
+                                display: true,
+                                text: meta.label,
+                                font: { weight: 'bold', size: 12 }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '實驗天數',
+                                font: { weight: 'bold', size: 12 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 7C. 每日外觀照片演變牆與放大檢視燈箱
+        // ==========================================
+        function updateWallFilterOptions() {
+            const select = document.getElementById('wall-banana-filter');
+            if (!select) return;
+            const currentVal = select.value;
+            let html = `<option value="ALL">全部 7 組逐日演變</option>`;
+            appState.bananas.forEach((b, idx) => {
+                html += `<option value="${idx}">${b.label}｜${escapeHtml(b.method)}</option>`;
+            });
+            select.innerHTML = html;
+            if (currentVal !== 'ALL' && Number(currentVal) >= 0 && Number(currentVal) < appState.bananas.length) {
+                select.value = currentVal;
+            } else {
+                select.value = 'ALL';
+            }
+        }
+
+        function renderPhotoEvolutionWall() {
+            const container = document.getElementById('photo-evolution-wall');
+            const filterEl = document.getElementById('wall-banana-filter');
+            if (!container) return;
+
+            const selectedIdx = filterEl ? filterEl.value : 'ALL';
+            const targetIndices = selectedIdx === 'ALL'
+                ? appState.bananas.map((_, i) => i)
+                : [Number(selectedIdx)];
+
+            container.innerHTML = targetIndices.map(bIdx => {
+                const bananaInfo = appState.bananas[bIdx];
+                const dayCardsHtml = appState.days.map((dayObj, dayIdx) => {
+                    const entry = dayObj.entries[bIdx];
+                    const totalG = parseFloat(entry.totalGrids) || 100;
+                    const spotG = parseFloat(entry.spotGrids) || 0;
+                    const ratioStr = totalG > 0 ? Math.min(100, Math.max(0, (spotG / totalG) * 100)).toFixed(1) : '0.0';
+                    const totalScore = calculateTotalDeterioration(entry);
+
+                    return `
+                        <div onclick="openPhotoDetailModal(${dayIdx}, ${bIdx})"
+                             title="點擊放大檢視 Day ${dayObj.day} 照片與詳細數值"
+                             class="group bg-white rounded-xl border ${entry.photoDataUrl ? 'border-sky-300 hover:border-sky-500' : 'border-slate-200 hover:border-amber-400'} p-2 cursor-pointer transition shadow-2xs hover:shadow-md flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between text-[11px] font-extrabold mb-1.5">
+                                    <span class="bg-amber-100 text-amber-950 px-2 py-0.5 rounded">Day ${dayObj.day}</span>
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] ${getBDIBadgeClass(Number(entry.bdi))}">BDI ${entry.bdi}</span>
+                                </div>
+                                <div class="h-24 w-full rounded-lg overflow-hidden bg-slate-100 flex items-center justify-center border border-slate-100">
+                                    ${entry.photoDataUrl
+                                        ? `<img src="${entry.photoDataUrl}" alt="${escapeHtml(entry.photoFileName)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200">`
+                                        : `<div class="text-center px-1 text-[10px] text-slate-400">📷 尚未上傳照片<br><span class="underline text-sky-600">點擊查看數值</span></div>`
+                                    }
+                                </div>
+                            </div>
+                            <div class="mt-1.5 pt-1 border-t border-slate-100 text-[10px] text-slate-600 space-y-0.5">
+                                <div class="flex justify-between"><span>黑斑：<strong>${ratioStr}%</strong></span><span>總分：<strong>${totalScore}/18</strong></span></div>
+                                <div class="truncate text-slate-500">軟${entry.firmness}·皮${entry.peelIntegrity}·黴${entry.stemMold}·味${entry.odor}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-white/90 rounded-xl border border-sky-200 p-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <div class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                                <span class="bg-sky-600 text-white px-2.5 py-0.5 rounded-lg text-xs">${bananaInfo.label}</span>
+                                <span>${escapeHtml(bananaInfo.method)}</span>
+                            </div>
+                            <span class="text-[11px] text-slate-500">點擊任一日卡片可放大檢視完整數值與四項評分</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5">
+                            ${dayCardsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openPhotoDetailModal(dayIdx, bIdx) {
+            const dayObj = appState.days[dayIdx];
+            const entry = dayObj.entries[bIdx];
+            const bananaInfo = appState.bananas[bIdx];
+
+            const totalG = parseFloat(entry.totalGrids) || 100;
+            const spotG = parseFloat(entry.spotGrids) || 0;
+            const ratioStr = totalG > 0 ? Math.min(100, Math.max(0, (spotG / totalG) * 100)).toFixed(1) : '0.0';
+
+            const fScore = Number(entry.firmness) || 0;
+            const pScore = Number(entry.peelIntegrity) || 0;
+            const mScore = Number(entry.stemMold) || 0;
+            const oScore = Number(entry.odor) || 0;
+            const totalScore = calculateTotalDeterioration(entry);
+
+            document.getElementById('photo-modal-title').textContent = `📸 ${bananaInfo.label}（${bananaInfo.method}）— Day ${dayObj.day}`;
+            document.getElementById('photo-modal-subtitle').textContent = `研究者：${appState.researcher} ｜ 冰箱設定：${appState.fridgeTemp ?? 4.5}°C ｜ 觀察時間：${(entry.dateTime || '').replace('T', ' ')}`;
+
+            const imgWrap = document.getElementById('photo-modal-image-wrap');
+            const dlBtn = document.getElementById('modal-download-btn');
+            if (entry.photoDataUrl) {
+                imgWrap.innerHTML = `<img src="${entry.photoDataUrl}" alt="${escapeHtml(entry.photoFileName)}" class="max-h-[380px] w-auto rounded-xl shadow-md object-contain">`;
+                document.getElementById('photo-modal-filename').textContent = `檔名：${entry.photoFileName}`;
+                dlBtn.classList.remove('hidden');
+                dlBtn.onclick = () => downloadSinglePhoto(dayIdx, bIdx);
+            } else {
+                imgWrap.innerHTML = `<div class="text-slate-400 text-sm py-12">此觀察日尚未上傳照片</div>`;
+                document.getElementById('photo-modal-filename').textContent = `預計檔名：${entry.photoFileName}`;
+                dlBtn.classList.add('hidden');
+            }
+
+            document.getElementById('modal-val-weight').textContent = entry.weight !== '' && entry.weight !== undefined ? `${entry.weight} g` : '未填寫';
+            document.getElementById('modal-val-ratio').textContent = `${ratioStr}%（黑斑 ${spotG} / 總格 ${totalG}）`;
+            document.getElementById('modal-val-bdi').textContent = `BDI ${entry.bdi} 級`;
+
+            document.getElementById('modal-val-firmness').textContent = FIRMNESS_LABELS[fScore] || `${fScore} 分`;
+            document.getElementById('modal-val-peel').textContent = PEEL_LABELS[pScore] || `${pScore} 分`;
+            document.getElementById('modal-val-mold').textContent = MOLD_LABELS[mScore] || `${mScore} 分`;
+            document.getElementById('modal-val-odor').textContent = ODOR_LABELS[oScore] || `${oScore} 分`;
+            document.getElementById('modal-val-total-score').textContent = `${totalScore} / 18 分`;
+
+            document.getElementById('modal-val-rotten').textContent = entry.isRotten ? `是（第 ${entry.rottenDay ?? dayObj.day} 天達腐爛終點）` : '否（觀察中）';
+            document.getElementById('modal-val-note').textContent = entry.note || entry.appearance || '無特別備註';
+
+            const modal = document.getElementById('photo-detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePhotoDetailModal() {
+            const modal = document.getElementById('photo-detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==========================================
+        // 8. 輔助 UI 互動函式
+        // ==========================================
+        function toggleElement(id) {
+            const el = document.getElementById(id);
+            el.classList.toggle('hidden');
+        }
+
+        function openPlanModal() {
+            const modal = document.getElementById('plan-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePlanModal() {
+            const modal = document.getElementById('plan-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 開啟「填寫完成送出紀錄」自我檢查提醒視窗
+        function openSubmitCheckModal() {
+            saveState(true);
+            let photoCount = 0;
+            appState.days.forEach(d => {
+                d.entries.forEach(e => {
+                    if (e.photoDataUrl) photoCount++;
+                });
+            });
+            const tempVal = appState.fridgeTemp !== undefined ? appState.fridgeTemp : 4.5;
+            document.getElementById('check-fridge-temp').textContent = tempVal;
+            document.getElementById('done-fridge-temp').textContent = tempVal;
+            document.getElementById('check-photo-count').textContent = photoCount;
+
+            document.getElementById('submit-step-confirm').classList.remove('hidden');
+            document.getElementById('submit-step-done').classList.add('hidden');
+
+            const modal = document.getElementById('submit-check-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSubmitCheckModal() {
+            const modal = document.getElementById('submit-check-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmAndSubmitRecord() {
+            saveState(true);
+            document.getElementById('submit-step-confirm').classList.add('hidden');
+            document.getElementById('submit-step-done').classList.remove('hidden');
+            showToast('✅ 紀錄已確認送出並自動保存！可點擊連結前往雲端硬碟查看。', '🎉');
+        }
+
+        function manualSyncToast() {
+            saveState(true);
+            showToast('資料已保存！請使用「打包下載命名照片」上傳至指定 Google 雲端資料夾。', '☁️');
+        }
+
+        let toastTimer = null;
+        function showToast(msg, icon = '✅') {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = msg;
+            document.getElementById('toast-icon').textContent = icon;
+            box.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('translate-y-20', 'opacity-0');
+            }, 3800);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // 啟動應用程式
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
